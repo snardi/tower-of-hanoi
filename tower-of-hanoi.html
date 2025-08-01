@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tower of Hanoi</title>
+    <!-- Use Tailwind CSS for rapid styling and responsiveness -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 900px;
+            width: 95%;
+            margin: auto;
+        }
+        .peg {
+            position: relative;
+            background-color: #6b7280;
+            width: 15px;
+            height: 250px;
+            border-radius: 5px;
+            margin: 0 20px;
+            display: flex;
+            flex-direction: column-reverse;
+            align-items: center;
+            padding-bottom: 10px;
+            transition: all 0.2s ease-in-out;
+        }
+        .disk {
+            height: 20px;
+            margin-bottom: 5px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .disk:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .disk-dragging {
+            opacity: 0.7;
+        }
+        .base {
+            width: 100%;
+            height: 15px;
+            background-color: #4b5563;
+            border-radius: 5px;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+        }
+        .glow-green {
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.7);
+        }
+        .message-box {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+
+<div class="container bg-white p-8 rounded-xl shadow-2xl flex flex-col items-center">
+    <!-- Game Title -->
+    <h1 class="text-4xl font-bold mb-6 text-gray-800 tracking-wide">Tower of Hanoi</h1>
+
+    <!-- Input and Start Button -->
+    <div id="setup-section" class="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-4 mb-8">
+        <label for="player-name" class="text-lg text-gray-700">Your Name:</label>
+        <input type="text" id="player-name" value="Player" class="w-32 p-2 border-2 border-gray-300 rounded-lg text-center focus:outline-none focus:border-green-500 transition-colors duration-200">
+        <label for="disk-count" class="text-lg text-gray-700">Number of Disks:</label>
+        <input type="number" id="disk-count" value="4" min="3" max="10" class="w-24 p-2 border-2 border-gray-300 rounded-lg text-center focus:outline-none focus:border-green-500 transition-colors duration-200">
+        <button id="start-button" class="px-6 py-2 bg-green-500 text-white rounded-lg font-semibold shadow-md hover:bg-green-600 transition-colors duration-200">
+            Start Game
+        </button>
+    </div>
+
+    <!-- Game Information -->
+    <div id="game-info" class="hidden text-center mb-8">
+        <p class="text-lg text-gray-700">Moves: <span id="move-counter" class="font-bold text-green-600">0</span></p>
+        <p class="text-sm text-gray-500">Minimum Moves: <span id="min-moves" class="font-bold"></span></p>
+    </div>
+
+    <!-- Game Board -->
+    <div id="game-board" class="hidden flex justify-center items-end bg-gray-200 p-8 rounded-xl w-full">
+        <!-- Pegs -->
+        <div id="peg1" class="peg flex-grow" ondragover="event.preventDefault();" ondrop="drop(event);">
+            <div class="base"></div>
+        </div>
+        <div id="peg2" class="peg flex-grow" ondragover="event.preventDefault();" ondrop="drop(event);">
+            <div class="base"></div>
+        </div>
+        <div id="peg3" class="peg flex-grow" ondragover="event.preventDefault();" ondrop="drop(event);">
+            <div class="base"></div>
+        </div>
+    </div>
+
+    <!-- Reset Button -->
+    <button id="reset-button" class="hidden mt-8 px-6 py-2 bg-red-500 text-white rounded-lg font-semibold shadow-md hover:bg-red-600 transition-colors duration-200">
+        Reset Game
+    </button>
+
+    <!-- Message Box -->
+    <div id="message-box" class="message-box bg-green-500 text-white text-center p-6 rounded-lg shadow-xl animate-bounce">
+        <p id="message-text" class="text-xl font-bold"></p>
+    </div>
+</div>
+
+<script>
+    // Global variables to manage game state
+    let playerName = '';
+    let numberOfDisks = 0;
+    let moves = 0;
+    let minMoves = 0;
+    let draggingDisk = null;
+
+    // DOM elements
+    const setupSection = document.getElementById('setup-section');
+    const playerNameInput = document.getElementById('player-name');
+    const diskCountInput = document.getElementById('disk-count');
+    const startButton = document.getElementById('start-button');
+    const gameInfo = document.getElementById('game-info');
+    const gameBoard = document.getElementById('game-board');
+    const resetButton = document.getElementById('reset-button');
+    const moveCounterSpan = document.getElementById('move-counter');
+    const minMovesSpan = document.getElementById('min-moves');
+    const messageBox = document.getElementById('message-box');
+    const messageText = document.getElementById('message-text');
+
+    const pegs = [
+        document.getElementById('peg1'),
+        document.getElementById('peg2'),
+        document.getElementById('peg3')
+    ];
+
+    // Array of beautiful colors for the disks
+    const diskColors = [
+        '#6ee7b7', '#34d399', '#10b981', '#059669', '#047857',
+        '#065f46', '#064e3b', '#60a5fa', '#3b82f6', '#2563eb'
+    ];
+
+    /**
+     * Initializes the game board and state.
+     * @param {number} numDisks The number of disks to start with.
+     */
+    function initializeGame(numDisks) {
+        if (numDisks < 3 || numDisks > 10) {
+            showMessage('Please choose between 3 and 10 disks.');
+            return;
+        }
+
+        numberOfDisks = numDisks;
+        moves = 0;
+        minMoves = Math.pow(2, numberOfDisks) - 1;
+
+        // Clear all pegs
+        pegs.forEach(peg => {
+            while (peg.children.length > 1) { // Keep the base element
+                peg.removeChild(peg.lastChild);
+            }
+        });
+
+        // Create and place disks on the first peg
+        for (let i = numberOfDisks; i > 0; i--) {
+            const disk = document.createElement('div');
+            disk.className = 'disk';
+            disk.id = `disk-${i}`;
+            disk.style.width = `${(i / (numberOfDisks + 2)) * 100 + 10}%`;
+            disk.style.backgroundColor = diskColors[i - 1];
+            disk.setAttribute('draggable', 'true');
+            disk.dataset.size = i;
+            disk.addEventListener('dragstart', dragStart);
+            pegs[0].appendChild(disk);
+        }
+
+        // Update display
+        moveCounterSpan.textContent = moves;
+        minMovesSpan.textContent = minMoves;
+        setupSection.classList.add('hidden');
+        gameInfo.classList.remove('hidden');
+        gameBoard.classList.remove('hidden');
+        resetButton.classList.remove('hidden');
+    }
+
+    /**
+     * Handles the start of a drag event.
+     * @param {Event} event The drag event.
+     */
+    function dragStart(event) {
+        const sourcePeg = event.target.parentElement;
+        const topDiskOnPeg = sourcePeg.querySelector('.disk:last-child');
+        
+        // Only allow dragging the top disk of a peg
+        if (event.target === topDiskOnPeg) {
+            draggingDisk = event.target;
+            draggingDisk.classList.add('disk-dragging');
+            event.dataTransfer.setData('text/plain', event.target.id);
+        } else {
+            event.preventDefault(); // Prevent dragging if it's not the top disk
+        }
+    }
+
+    /**
+     * Handles the drop of a disk onto a peg.
+     * @param {Event} event The drop event.
+     */
+    function drop(event) {
+        event.preventDefault();
+        const diskId = event.dataTransfer.getData('text/plain');
+        const diskToMove = document.getElementById(diskId);
+        const destinationPeg = event.currentTarget;
+
+        // Reset any glow effect
+        pegs.forEach(peg => peg.classList.remove('glow-green'));
+
+        // Validate the move
+        const topDiskOnDestination = destinationPeg.querySelector('.disk:last-child');
+        const diskSize = parseInt(diskToMove.dataset.size);
+        const topDiskSize = topDiskOnDestination ? parseInt(topDiskOnDestination.dataset.size) : Infinity;
+
+        // Check if the move is valid (smaller disk on top of a larger disk)
+        if (diskSize < topDiskSize) {
+            // Valid move: move the disk and update the game state
+            destinationPeg.appendChild(diskToMove);
+            moves++;
+            moveCounterSpan.textContent = moves;
+            
+            // Check for winning condition
+            if (pegs[2].children.length === numberOfDisks + 1) {
+                showMessage(`${playerName}, you won in ${moves} moves! Minimum moves: ${minMoves}`, 5000);
+            }
+        } else {
+            // Invalid move
+            showMessage('Invalid move! A larger disk cannot be placed on a smaller one.', 3000);
+        }
+
+        // Clean up after the drop
+        if (draggingDisk) {
+            draggingDisk.classList.remove('disk-dragging');
+            draggingDisk = null;
+        }
+    }
+
+    /**
+     * Displays a temporary message to the user.
+     * @param {string} message The message to display.
+     * @param {number} duration The duration in milliseconds to show the message.
+     */
+    function showMessage(message, duration = 2000) {
+        messageText.textContent = message;
+        messageBox.style.display = 'block';
+        setTimeout(() => {
+            messageBox.style.display = 'none';
+        }, duration);
+    }
+    
+    /**
+     * Event listener for the "Start Game" button.
+     */
+    startButton.addEventListener('click', () => {
+        playerName = playerNameInput.value.trim();
+        if (!playerName) {
+            showMessage('Please enter a name to start.', 3000);
+            return;
+        }
+
+        const numDisks = parseInt(diskCountInput.value);
+        initializeGame(numDisks);
+    });
+
+    /**
+     * Event listener for the "Reset Game" button.
+     */
+    resetButton.addEventListener('click', () => {
+        setupSection.classList.remove('hidden');
+        gameInfo.classList.add('hidden');
+        gameBoard.classList.add('hidden');
+        resetButton.classList.add('hidden');
+        pegs.forEach(peg => {
+             while (peg.children.length > 1) {
+                peg.removeChild(peg.lastChild);
+            }
+        });
+        showMessage('Game reset. Choose the number of disks to start a new game.');
+    });
+
+    /**
+     * Add hover effect to pegs when a disk is being dragged over them
+     */
+    pegs.forEach(peg => {
+        peg.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            // Get the top disk on the potential drop target
+            const topDiskOnDestination = peg.querySelector('.disk:last-child');
+            const draggingDiskSize = draggingDisk ? parseInt(draggingDisk.dataset.size) : 0;
+            const topDiskSize = topDiskOnDestination ? parseInt(topDiskOnDestination.dataset.size) : Infinity;
+
+            // Only add the glow if it's a valid move
+            if (draggingDiskSize < topDiskSize) {
+                peg.classList.add('glow-green');
+            }
+        });
+
+        peg.addEventListener('dragleave', () => {
+            peg.classList.remove('glow-green');
+        });
+
+        peg.addEventListener('drop', () => {
+             peg.classList.remove('glow-green');
+        });
+    });
+
+    // Initial message to the user
+    window.onload = function() {
+        showMessage('Welcome to Tower of Hanoi! Choose your number of disks and click Start.');
+    };
+</script>
+
+</body>
+</html>
